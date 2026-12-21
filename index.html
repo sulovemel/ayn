@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Ayn · Je t'aime tant</title>
+        <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
+        <link rel="stylesheet" href="./css/style.css" />
+    </head>
+    <body>
+        <!-- 背景图 + 夜色罩 -->
+        <div id="bg" class="bg" aria-hidden="true"></div>
+        <!-- 极光光晕 -->
+        <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+        <!-- 顶栏 -->
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-dot"></span>
+                <span>Ayn · Je t'aime tant <span id="brand-days" class="brand-days"></span></span>
+            </div>
+            <div class="top-actions">
+                <button id="entry-btn" class="entry" type="button">I'm</button>
+                <div id="name-wrap" class="name-wrap hidden">
+                    <span id="name-tag" class="name-tag"></span>
+                    <button
+                        id="name-eye"
+                        class="eye-btn gold"
+                        type="button"
+                        aria-label="隐藏名字"
+                        aria-pressed="false"
+                    >
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 12s3.6-6.6 10-6.6S22 12 22 12s-3.6 6.6-10 6.6S2 12 2 12z" />
+                            <circle cx="12" cy="12" r="2.8" />
+                            <path class="eye-slash" d="M4 4l16 16" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 未解锁：留白问候 -->
+        <section id="gate" class="gate">
+            <h1 class="gate-title">恍然期許不知意，十年驚覺一夕夢</h1>
+            <p class="gate-sub">我想你</p>
+            <p class="gate-since">
+                始于 <time datetime="2016-12-24T22:11:56">2016-12-24 22:11:56</time>
+            </p>
+
+            <div id="gate-panel" class="gate-panel hidden">
+                <input
+                    id="gate-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="your name?"
+                    maxlength="30"
+                />
+                <button id="enter-btn" type="button">进入</button>
+                <p id="gate-error" class="gate-error" role="alert"></p>
+            </div>
+        </section>
+
+        <!-- 解锁后主内容 -->
+        <main id="app" class="app hidden">
+            <div class="love-letters" aria-hidden="true">
+                <span>I</span><span>L</span><span>O</span><span>V</span><span>E</span>
+                <span>Y</span><span>O</span><span>U</span>
+            </div>
+
+            <h1 class="app-title">Je t'aime tant <span id="title-days">—</span>T</h1>
+
+            <nav id="timeline" class="chips" aria-label="年份"></nav>
+
+            <section class="stage">
+                <div class="mem fade">
+                    <p id="phrase" class="phrase"></p>
+                    <p class="mem-meta">
+                        <span id="mem-title" class="mem-title"></span>
+                        <span id="mem-time" class="mem-time"></span>
+                    </p>
+                    <button id="detail-btn" class="btn-love detail-btn" type="button">
+                        展开全文
+                    </button>
+                </div>
+
+                <div class="typed-wrap">
+                    <span id="typed-lines" class="typed-lines"></span>
+                </div>
+            </section>
+
+            <div class="clock-row">
+                <span id="days" class="clock-days"></span>
+                <span class="clock-sep"></span>
+                <span id="clock" class="clock-time">00:00:00</span>
+            </div>
+
+            <nav class="links">
+                <a class="btn-love" href="./love.html">Love ♡</a>
+            </nav>
+        </main>
+
+        <!-- 详情弹窗 -->
+        <div id="modal" class="modal" aria-hidden="true">
+            <div class="modal-box">
+                <button id="modal-close" class="modal-close" type="button" aria-label="关闭">
+                    ×
+                </button>
+                <h2 id="modal-title" class="modal-title"></h2>
+                <div id="modal-body" class="modal-body"></div>
+            </div>
+        </div>
+
+        <!-- 红字警醒提示（可隐藏；点击眼睛图标显示/隐藏） -->
+        <aside id="alert" class="alert" role="note">
+            <p class="alert-line">时间停止于：20250330，共计时3017天</p>
+            <p class="alert-line">时间还会继续流逝，仅作回忆.....</p>
+            <button
+                id="alert-eye"
+                class="eye-btn alert-eye"
+                type="button"
+                aria-label="隐藏提醒"
+                aria-pressed="false"
+            >
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3.6-6.6 10-6.6S22 12 22 12s-3.6 6.6-10 6.6S2 12 2 12z" />
+                    <circle cx="12" cy="12" r="2.8" />
+                    <path class="eye-slash" d="M4 4l16 16" />
+                </svg>
+            </button>
+        </aside>
+
+        <script src="./js/data.js"></script>
+        <script src="./js/fx.js"></script>
+        <script src="./js/app.js"></script>
+    </body>
+</html>
