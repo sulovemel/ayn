@@ -1,0 +1,7 @@
+# Trae 编辑器生成的 HTML 分享包（本地产物，含站点副本，不入库）
+.trae-html-share-packages/
+
+# 系统与编辑器杂项
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -247,9 +247,26 @@
         if (FX) FX.bloom(window.innerWidth / 2, window.innerHeight * 0.4);
     }
 
-    function tryEnter() {
+    /* 名字摘要：源码只保存 SHA-256 摘要，运行时就地比对，不出现明文
+     * 依赖 Web Crypto（需安全上下文：https 或 localhost）
+     */
+    async function sha256(str) {
+        const data = new TextEncoder().encode(str);
+        const buf = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(buf), (b) =>
+            b.toString(16).padStart(2, '0')
+        ).join('');
+    }
+
+    async function tryEnter() {
         const name = els.gateInput.value.trim();
-        if (name !== SECRET_NAME) {
+        let ok = false;
+        try {
+            ok = (await sha256(name)) === SECRET_HASH;
+        } catch (e) {
+            ok = false;
+        }
+        if (!ok) {
             els.gateError.textContent = 'Not';
             els.gateInput.value = '';
             return;
