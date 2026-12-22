@@ -82,13 +82,19 @@ body {
     transition: opacity 1.2s ease, filter 1.8s ease, transform 1.8s ease;
 }
 
-/* 夜色罩：切换年份时平滑地渐渐变暗 / 变亮 */
+/* 柔光夜色罩：用低饱和的暖灰紫替代厚重的深紫，减轻“发重”的观感；
+   --veil 越小背景越清亮、越大越朦胧 —— 只调这一个值即可控制整体明暗 */
 .bg::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(rgba(10, 5, 18, 0.98), rgba(16, 8, 26, 0.9));
-    opacity: var(--veil, 0.66);
+    background: linear-gradient(
+        172deg,
+        rgba(33, 26, 38, 0.95) 0%,
+        rgba(23, 18, 29, 0.95) 55%,
+        rgba(16, 12, 23, 0.95) 100%
+    );
+    opacity: var(--veil, 0.82);
     transition: opacity 1.6s ease;
     pointer-events: none;
 }
@@ -98,9 +104,9 @@ body {
     position: absolute;
     inset: 0;
     background:
-        radial-gradient(ellipse 60% 50% at 18% 16%, rgba(255, 110, 175, 0.2), transparent 70%),
-        radial-gradient(ellipse 55% 45% at 84% 80%, rgba(185, 139, 255, 0.16), transparent 70%),
-        radial-gradient(ellipse 70% 60% at 50% 120%, rgba(255, 198, 112, 0.12), transparent 70%);
+        radial-gradient(ellipse 60% 50% at 18% 16%, rgba(255, 110, 175, 0.14), transparent 70%),
+        radial-gradient(ellipse 55% 45% at 84% 80%, rgba(185, 139, 255, 0.11), transparent 70%),
+        radial-gradient(ellipse 70% 60% at 50% 120%, rgba(255, 198, 112, 0.09), transparent 70%);
     pointer-events: none;
 }
 
@@ -184,6 +190,21 @@ body {
     opacity: 0.55;
 }
 
+/* ---------- 蝴蝶画布（初始页） ---------- */
+.butterfly-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.butterfly-canvas.off {
+    display: none;
+}
+
 /* ---------- 顶栏 ---------- */
 .topbar {
     position: relative;
@@ -246,11 +267,13 @@ body {
     transform: translateY(-1px);
 }
 
-/* 顶栏右侧操作区（I'm 按钮 + 名字胶囊） */
+/* 顶栏右侧操作区（I'm 按钮 + 名字胶囊）
+   margin-left:auto 保证 brand 隐藏时（初始页）仍稳定靠右 */
 .top-actions {
     display: flex;
     align-items: center;
     gap: 12px;
+    margin-left: auto;
 }
 
 .name-wrap {
@@ -487,6 +510,14 @@ body {
     text-shadow: 0 0 14px rgba(255, 110, 175, 0.4);
 }
 
+/* 口令正确：名字交给粒子蝴蝶接管，文字淡出上浮 */
+.gate.leaving {
+    opacity: 0;
+    transform: translateY(-14px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+    pointer-events: none;
+}
+
 /* ---------- 主内容 ---------- */
 .app {
     position: relative;
@@ -523,7 +554,7 @@ body {
     animation: shine 5s linear infinite;
 }
 
-/* LOVE YOU 浮动字母 */
+/* LOVE YOU 浮动字母：柔和波浪起伏 + 悬停跳起（邻近字符轻微跟跳） */
 .love-letters {
     display: flex;
     gap: 16px;
@@ -539,21 +570,38 @@ body {
     background-clip: text;
     color: transparent;
     filter: drop-shadow(0 0 16px rgba(255, 110, 175, 0.55));
-    animation: floatLetter 3s ease-in-out infinite;
+    /* transform 负责自动起伏、translate 负责悬停跳起，两者相互独立叠加 */
+    translate: 0 0;
+    animation: floatLetter 3.4s ease-in-out infinite;
+    transition: translate 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease;
+    will-change: transform, translate;
 }
 
 .love-letters span:nth-child(1) { animation-delay: 0s; }
-.love-letters span:nth-child(2) { animation-delay: 0.15s; }
-.love-letters span:nth-child(3) { animation-delay: 0.3s; }
-.love-letters span:nth-child(4) { animation-delay: 0.45s; }
-.love-letters span:nth-child(5) { animation-delay: 0.6s; }
-.love-letters span:nth-child(6) { animation-delay: 0.75s; }
-.love-letters span:nth-child(7) { animation-delay: 0.9s; }
-.love-letters span:nth-child(8) { animation-delay: 1.05s; }
+.love-letters span:nth-child(2) { animation-delay: 0.12s; }
+.love-letters span:nth-child(3) { animation-delay: 0.24s; }
+.love-letters span:nth-child(4) { animation-delay: 0.36s; }
+.love-letters span:nth-child(5) { animation-delay: 0.48s; }
+.love-letters span:nth-child(6) { animation-delay: 0.6s; }
+.love-letters span:nth-child(7) { animation-delay: 0.72s; }
+.love-letters span:nth-child(8) { animation-delay: 0.84s; }
 
+/* 静止时：柔和的波浪式起伏（上下浮动 + 轻微缩放） */
 @keyframes floatLetter {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-13px); }
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-10px) scale(1.06); }
+}
+
+/* 悬停：被指到的字符向上跳起并提亮 */
+.love-letters span:hover {
+    translate: 0 -18px;
+    filter: drop-shadow(0 0 24px rgba(255, 110, 175, 0.95));
+}
+
+/* 相邻两个字符小范围跟跳 */
+.love-letters span:hover + span,
+.love-letters span:has(+ span:hover) {
+    translate: 0 -7px;
 }
 
 /* 年份胶囊 */
@@ -602,7 +650,12 @@ body {
     background: linear-gradient(135deg, var(--rose-500), var(--violet));
     border-color: transparent;
     color: #fff;
-    box-shadow: 0 0 22px rgba(247, 79, 143, 0.55);
+    /* 胶囊形柔光：内圈高光 + 下投光晕 + 贴近边框的收紧光圈，贴合圆角而非方形 */
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.18),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+        0 7px 18px -8px rgba(247, 79, 143, 0.9),
+        0 0 20px -6px rgba(247, 79, 143, 0.6);
 }
 
 /* 诗句舞台 */
@@ -760,6 +813,9 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
+    /* 超出显示行数时整条轨道平滑上移一行（滚动效果），由 js 驱动 transform */
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
 }
 
 .typed-line {
@@ -776,21 +832,10 @@ body {
     animation: blink 1s steps(1) infinite;
 }
 
-.typed-line.typed-out {
-    animation: lineOut 0.55s ease forwards;
-}
-
 @keyframes lineIn {
     to {
         opacity: 1;
         transform: translateY(0);
-    }
-}
-
-@keyframes lineOut {
-    to {
-        opacity: 0;
-        transform: translateY(-10px);
     }
 }
 
@@ -1080,10 +1125,15 @@ body {
    ============================================================ */
 .alert {
     position: fixed;
-    left: 50%;
+    left: 0;
+    right: 0;
     bottom: 20px;
-    transform: translateX(-50%);
+    /* 居中不用 translateX：否则 left:50% 会把可用宽度砍掉一半，窄屏文字被挤成四行 */
+    margin-left: auto;
+    margin-right: auto;
     z-index: 18;
+    width: fit-content;
+    width: -moz-fit-content;
     max-width: min(92vw, 560px);
     padding: 14px 46px 14px 20px;
     text-align: center;
@@ -1095,14 +1145,23 @@ body {
     box-shadow:
         0 16px 44px rgba(120, 0, 0, 0.5),
         inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    transition: padding 0.3s ease, background 0.3s ease, border-color 0.3s ease,
-        box-shadow 0.3s ease;
+    transition: padding 0.35s ease, background 0.35s ease, border-color 0.35s ease,
+        box-shadow 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     animation: alertIn 0.8s ease 0.3s both;
 }
 
 @keyframes alertIn {
     from { opacity: 0; }
     to { opacity: 1; }
+}
+
+/* 折叠容器：展开 / 收起时平滑收缩高度并淡出，避免高度突变 */
+.alert-body {
+    /* 上限给足：窄屏文字换行到 3~4 行也不会被裁掉；
+       收缩时实际高度由内容决定，动画观感不受影响 */
+    max-height: 14em;
+    overflow: hidden;
+    transition: max-height 0.38s ease, opacity 0.3s ease;
 }
 
 .alert-line {
@@ -1130,21 +1189,23 @@ body {
     right: 8px;
 }
 
-/* 已隐藏：仅保留眼睛按钮，便于重新显示 */
-.alert.closed {
-    padding: 0;
+/* 已隐藏：整块平滑收起，仅保留眼睛按钮，便于重新显示 */
+html.alert-hidden .alert-body {
+    max-height: 0;
+    opacity: 0;
+}
+
+html.alert-hidden .alert {
+    padding: 8px;
     background: transparent;
     border-color: transparent;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     box-shadow: none;
+    transform: scale(0.92);
 }
 
-.alert.closed .alert-line {
-    display: none;
-}
-
-.alert.closed .alert-eye {
+html.alert-hidden .alert-eye {
     position: static;
 }
 
@@ -1323,19 +1384,44 @@ body {
 
     /* 红字警醒提示 */
     .alert {
-        bottom: 14px;
-        max-width: 94vw;
-        padding: 12px 42px 12px 16px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        max-width: calc(100vw - 20px);
+        padding: 11px 40px 11px 14px;
+        border-radius: 14px;
         backdrop-filter: blur(10px);
         -webkit-backdrop-filter: blur(10px);
     }
 
     .alert-line {
-        font-size: 0.82rem;
+        font-size: 0.8rem;
+        line-height: 1.6;
+        letter-spacing: 0.01em;
+        overflow-wrap: anywhere;
     }
 
-    .alert.closed {
-        padding: 0;
+    .alert-line + .alert-line {
+        margin-top: 3px;
+    }
+
+    .alert-eye {
+        top: 6px;
+        right: 6px;
+    }
+
+    html.alert-hidden .alert {
+        padding: 6px;
+    }
+}
+
+/* 超窄屏（≤ 360px）：再收一档，保证两行文字都完整可见 */
+@media (max-width: 360px) {
+    .alert {
+        padding: 10px 36px 10px 12px;
+    }
+
+    .alert-line {
+        font-size: 0.74rem;
+        line-height: 1.55;
     }
 }
 

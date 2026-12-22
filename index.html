@@ -6,16 +6,23 @@
         <title>Ayn · Je t'aime tant</title>
         <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
         <link rel="stylesheet" href="./css/style.css" />
+        <script>
+            // 首帧前应用警示框状态，避免加载时闪动
+            if (sessionStorage.getItem('alertHidden') === '1')
+                document.documentElement.classList.add('alert-hidden');
+        </script>
     </head>
     <body>
         <!-- 背景图 + 夜色罩 -->
         <div id="bg" class="bg" aria-hidden="true"></div>
         <!-- 极光光晕 -->
         <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+        <!-- 蝴蝶画布（初始页）：解锁时名字化作粒子大字，再化成蝴蝶飞走 -->
+        <canvas id="butterfly-canvas" class="butterfly-canvas" aria-hidden="true"></canvas>
 
         <!-- 顶栏 -->
         <header class="topbar">
-            <div class="brand">
+            <div id="brand" class="brand hidden">
                 <span class="brand-dot"></span>
                 <span>Ayn · Je t'aime tant <span id="brand-days" class="brand-days"></span></span>
             </div>
@@ -113,8 +120,10 @@
 
         <!-- 红字警醒提示（可隐藏；点击眼睛图标显示/隐藏） -->
         <aside id="alert" class="alert" role="note">
-            <p class="alert-line">时间停止于：20250330，共计时3017天</p>
-            <p class="alert-line">时间还会继续流逝，仅作回忆.....</p>
+            <div class="alert-body">
+                <p class="alert-line">时间停止于：20250330，共计时3017天</p>
+                <p class="alert-line">时间还会继续流逝，仅作回忆.....</p>
+            </div>
             <button
                 id="alert-eye"
                 class="eye-btn alert-eye"
@@ -130,6 +139,24 @@
             </button>
         </aside>
 
+        <!-- 蝴蝶过场：支持 WebGL 才加载 Three.js；不支持就跳过动画，直接展开正文 -->
+        <script>
+            (function () {
+                var gl = false;
+                try {
+                    var cv = document.createElement('canvas');
+                    var ctx = cv.getContext('webgl2') || cv.getContext('webgl');
+                    gl = !!ctx;
+                    var lose = ctx && ctx.getExtension('WEBGL_lose_context');
+                    if (lose) lose.loseContext();
+                } catch (e) {
+                    gl = false;
+                }
+                if (gl) document.write('<script src="./vendor/three.min.js"><\/script>');
+            })();
+        </script>
+        <script src="./js/butterfly3d.js"></script>
+        <script src="./js/butterfly-stage.js"></script>
         <script src="./js/data.js"></script>
         <script src="./js/fx.js"></script>
         <script src="./js/app.js"></script>

@@ -6,6 +6,11 @@
         <title>Love · Je t'aime tant</title>
         <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
         <link rel="stylesheet" href="./css/style.css" />
+        <script>
+            // 首帧前应用警示框状态，避免加载时闪动
+            if (sessionStorage.getItem('alertHidden') === '1')
+                document.documentElement.classList.add('alert-hidden');
+        </script>
     </head>
     <body>
         <div id="bg" class="bg" aria-hidden="true"></div>
@@ -17,15 +22,15 @@
                 <canvas id="heart-canvas" class="heart-canvas" aria-hidden="true"></canvas>
             </div>
 
-            <h1 class="heart-title">Je t'aime tant</h1>
-
             <p class="heart-days">
                 时间已过去 <strong id="days">—</strong> 天
             </p>
 
             <p class="love-note">
-                时间停止于回忆，仍在继续流逝。<br />
-                愿这颗心，与你岁岁年年。
+                我会远远离去<br />
+                直到身影变得暗淡<br />
+                消失在月光的死角中<br />
+                ——《请遥望天上的月亮》
             </p>
 
             <a class="btn-love" href="./index.html">← 回到首页</a>
@@ -33,8 +38,10 @@
 
         <!-- 红字警醒提示（可隐藏；点击眼睛图标显示/隐藏） -->
         <aside id="alert" class="alert" role="note">
-            <p class="alert-line">时间停止于：20250330，共计时3017天</p>
-            <p class="alert-line">时间还会继续流逝，仅作回忆.....</p>
+            <div class="alert-body">
+                <p class="alert-line">时间停止于：20250330，共计时3017天</p>
+                <p class="alert-line">时间还会继续流逝，仅作回忆.....</p>
+            </div>
             <button
                 id="alert-eye"
                 class="eye-btn alert-eye"
@@ -63,12 +70,13 @@
 
             // 背景：淡化 + 模糊做到最大程度
             const bgEl = document.getElementById('bg');
-            bgEl.style.setProperty('--veil', '0.97');
+            bgEl.style.setProperty('--veil', '0.86');
             bgEl.style.setProperty('--blur', '32px');
             bgEl.style.setProperty('--fade', '1');
 
             // 氛围特效
             FX.init();
+            FX.petals(true);
 
             // 背景心率波动图谱（向左滚动）
             FX.ecgMonitor(document.getElementById('ecg'));
@@ -78,30 +86,34 @@
             const canvas = document.getElementById('heart-canvas');
             FX.heartMosaic(canvas, Math.round(stage.clientWidth));
 
-            // 点击 / 拖拽：心口绽放；点在心上则快速跳动数下
+            // 点击 / 拖拽：心口绽放；点在心上则快速跳动数下 + 触发全屏联动特效
             window.addEventListener(
                 'pointerdown',
                 (e) => {
                     FX.burst(e.clientX, e.clientY, 18);
-                    if (e.target.closest && e.target.closest('#heart-stage')) FX.rush(1);
+                    if (e.target.closest && e.target.closest('#heart-stage')) {
+                        FX.rush(1);
+                        if (FX.surge) FX.surge();
+                    }
                 },
                 { passive: true }
             );
 
-            // 红字警醒提示：眼睛图标 显示/隐藏（跨页记忆）
+            // 红字警醒提示：眼睛图标 显示/隐藏（跨页共享状态，由 <html>.alert-hidden 表达）
             const alertEl = document.getElementById('alert');
             const alertEye = document.getElementById('alert-eye');
             if (alertEl && alertEye) {
-                if (sessionStorage.getItem('alertHidden') === '1') {
-                    alertEl.classList.add('closed');
-                    alertEye.setAttribute('aria-pressed', 'true');
-                    alertEye.setAttribute('aria-label', '显示提醒');
-                }
+                const root = document.documentElement;
+                const syncEye = () => {
+                    const hidden = root.classList.contains('alert-hidden');
+                    alertEye.setAttribute('aria-pressed', String(hidden));
+                    alertEye.setAttribute('aria-label', hidden ? '显示提醒' : '隐藏提醒');
+                };
+                syncEye();
                 alertEye.addEventListener('click', () => {
-                    const closed = alertEl.classList.toggle('closed');
-                    sessionStorage.setItem('alertHidden', closed ? '1' : '0');
-                    alertEye.setAttribute('aria-pressed', String(closed));
-                    alertEye.setAttribute('aria-label', closed ? '显示提醒' : '隐藏提醒');
+                    const hidden = root.classList.toggle('alert-hidden');
+                    sessionStorage.setItem('alertHidden', hidden ? '1' : '0');
+                    syncEye();
                 });
             }
         </script>
