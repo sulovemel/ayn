@@ -7,7 +7,6 @@
 'use strict';
 window.ButterflyStage3D = function (canvas) {
 if (!canvas) return null;
-// 内部渲染分辨率跟着视口比例与设备档位走：桌面固定 2560×1440，手机按长边封顶…
 const _vw = canvas.clientWidth || window.innerWidth || 1280;
 const _vh = canvas.clientHeight || window.innerHeight || 720;
 const _aspect = _vw / _vh;
@@ -24,8 +23,11 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFi
 const scene=new THREE.Scene();scene.background=null;
 const camera=new THREE.PerspectiveCamera(22.9,16/9,.1,80);camera.position.set(0,0,15.9);camera.lookAt(0,0,0);
 const CAM_Z=15.9;
+let _lastResizeW = 0, _lastResizeH = 0;
 function resize(){
  const w=canvas.clientWidth||window.innerWidth||1,h=canvas.clientHeight||window.innerHeight||1;
+ if (w === _lastResizeW && h === _lastResizeH) return;
+ _lastResizeW = w; _lastResizeH = h;
  renderer.setSize(w,h,false);
  const a=w/h;camera.aspect=a;camera.position.z=CAM_Z*(a<1.32?1.32/a:1);camera.updateProjectionMatrix();
 }
@@ -33,7 +35,6 @@ window.addEventListener('resize',resize);
 const butterfly=new THREE.Group();scene.add(butterfly);
 let seed=11042;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}const range=(a,b)=>a+(b-a)*rand();
 const TEXT_IN=1.9,TEXT_HOLD=1.3,TEXT_MORPH=2.3,TEXT_END=TEXT_IN+TEXT_HOLD+TEXT_MORPH;const B_START=TEXT_IN+TEXT_HOLD+.6;const INTRO_DURATION=5.0,FLIGHT_START=9.9,FLIGHT_LOOP=13,RISE_START=14.6,RISE_DURATION=1.9,DISSOLVE_START=16.3,DISSOLVE_DURATION=2.2;
-// 消散收尾就回调：不留「蝶已散尽、画布空着」的停顿
 const FINISH_TIME=DISSOLVE_START+2.0;
 const uniforms={uDustTop:{value:2},uDustBottom:{value:-2},uDissolve:{value:0},uFlight:{value:0},uTime:{value:0},uUnfold:{value:0},uPhase:{value:0},uPixel:{value:WIDTH/1920},uForeAngle:{value:.035},uHindAngle:{value:.035},uFlex:{value:0},uActivity:{value:0},uHaloWidth:{value:1},uHaloStrength:{value:1}};
 const deformation=`
@@ -154,9 +155,8 @@ const ribbons={p:[],c:[],kind:[],power:[],across:[],flow:[],phase:[],centre:[]};
 for(let i=0;i<lineData.kind.length;i+=2){const k=i*3,a=new THREE.Vector3(...lineData.p.slice(k,k+3)),b=new THREE.Vector3(...lineData.p.slice(k+3,k+6)),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.000001)continue;const power=lineData.power[i];for(const [end,side,e] of [[a,-1,0],[a,1,0],[b,-1,1],[a,1,0],[b,1,1],[b,-1,1]]){const width=lineData.width[i+e]||(power>.6?.007:power>.25?.003:.0015),nx=-dy/len*width,ny=dx/len*width;ribbons.p.push(end.x+nx*side,end.y+ny*side,end.z);ribbons.c.push(...lineData.c.slice(k+e*3,k+e*3+3));ribbons.kind.push(lineData.kind[i]);ribbons.power.push(power);ribbons.across.push(side);ribbons.flow.push(lineData.flow[i+e]);ribbons.phase.push(lineData.phase[i+e]);ribbons.centre.push(end.x,end.y,end.z);}}
 const lineGeometry=new THREE.BufferGeometry();lineGeometry.setAttribute('position',new THREE.Float32BufferAttribute(ribbons.p,3));lineGeometry.setAttribute('color',new THREE.Float32BufferAttribute(ribbons.c,3));lineGeometry.setAttribute('aKind',new THREE.Float32BufferAttribute(ribbons.kind,1));lineGeometry.setAttribute('aPower',new THREE.Float32BufferAttribute(ribbons.power,1));lineGeometry.setAttribute('aAcross',new THREE.Float32BufferAttribute(ribbons.across,1));lineGeometry.setAttribute('aFlow',new THREE.Float32BufferAttribute(ribbons.flow,1));lineGeometry.setAttribute('aPhase',new THREE.Float32BufferAttribute(ribbons.phase,1));lineGeometry.setAttribute('aCentre',new THREE.Float32BufferAttribute(ribbons.centre,3));const lines=new THREE.Mesh(lineGeometry,lineMaterial);lines.frustumCulled=false;lines.renderOrder=2;butterfly.add(lines);
 const filamentHaloMaterial=lineMaterial.clone();filamentHaloMaterial.uniforms={...uniforms,uHaloWidth:{value:3.2},uHaloStrength:{value:.18}};const filamentHalo=new THREE.Mesh(lineGeometry,filamentHaloMaterial);filamentHalo.frustumCulled=false;filamentHalo.renderOrder=1.9;butterfly.add(filamentHalo);
-const stars={size:[]}; // 已移除背景星场：蝴蝶层不携带背景
+const stars={size:[]};
 const screenVertex='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-// 已移除全屏底色/大气光晕：叠在页面之上时保持透明
 
 // 开场粒子文字：名字 → 化作蝴蝶
 const TEXT_CANVAS_W=1600,TEXT_CANVAS_H=560,TEXT_WORLD_W=5.2;
@@ -168,7 +168,6 @@ const textData={p:[],t:[],w:[],c:[],size:[],seed:[]};
 const textGeo=new THREE.BufferGeometry();
 const textWorldH=TEXT_WORLD_W*TEXT_CANVAS_H/TEXT_CANVAS_W;
 let TEXT_COUNT=0;
-// 把名字画进离屏画布，采样成粒子目标点；字号自适应，长名整体缩小
 function buildText(name){
  const s=String(name==null?'':name).replace(/\s+/g,' ').trim()||'你好';
  _tx.clearRect(0,0,TEXT_CANVAS_W,TEXT_CANVAS_H);
@@ -181,7 +180,6 @@ function buildText(name){
  _tx.font='900 '+fs+'px '+TEXT_FONT;
  _tx.fillText(s,TEXT_CANVAS_W/2,TEXT_CANVAS_H/2);
  const px=_tx.getImageData(0,0,TEXT_CANVAS_W,TEXT_CANVAS_H).data;
- // 世界尺寸按「占屏比例」校正：竖屏时相机退得远，同样的世界尺寸落到窄屏上会小得可怜
  const _a=_aspect,_z=CAM_Z*(_a<1.32?1.32/_a:1);
  const _visW=2*_z*Math.tan((camera.fov*Math.PI/180)/2)*_a;
  const _drawn=_tx.measureText(s).width;
@@ -215,7 +213,7 @@ function buildText(name){
  textGeo.setAttribute('aSeed',new THREE.Float32BufferAttribute(textData.seed,1));
  textGeo.computeBoundingSphere();
 }
-buildText('张鑫洋'); // 占位，play(name) 时按真实名字重建
+buildText('GBK');
 const textMaterial=new THREE.ShaderMaterial({uniforms:textUniforms,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,toneMapped:false,
  vertexShader:`attribute vec3 aText;attribute vec3 aWing;attribute vec3 aColor;attribute float aSize;attribute float aSeed;
   uniform float uTextIn;uniform float uMorph;uniform float uTime;uniform float uPixel;
@@ -252,39 +250,112 @@ function blur(input,output,x,y){blurMat.uniforms.image.value=input.texture;blurM
 let fixed=false,lastState=null,started=0,running=false,rafId=0,onFinish=null,finishFired=false;
 const strokes=[{start:5.6,duration:.6,amplitude:.5},{start:12.2,duration:1.4,amplitude:.83},{start:13.55,duration:1.2,amplitude:.67},{start:22.1,duration:1.45,amplitude:.72}];
 function smoother(x){x=Math.max(0,Math.min(1,x));return x*x*x*(x*(x*6-15)+10);}
-function wingMotion(seconds){const t=((seconds%LOOP)+LOOP)%LOOP;let angle=0,activity=0;for(const stroke of strokes){const u=(t-stroke.start)/stroke.duration;if(u<0||u>1)continue;let value;if(u<.28)value=smoother(u/.28);else if(u<.72)value=1-1.09*smoother((u-.28)/.44);else value=-.09*(1-smoother((u-.72)/.28));angle+=value*stroke.amplitude;activity=Math.max(activity,Math.pow(Math.sin(Math.PI*u),2));}return {angle,activity};}
+
+// 复用对象：避免每帧创建临时 Vector3 / Quaternion / Euler / {angle,activity}
+const _wingResting = { angle: 0, activity: 0 };
+const _wingAir = { angle: 0, activity: 0 };
+const _wingAirTip = { angle: 0, activity: 0 };
+const _wingMotion = { angle: 0, activity: 0 };
+const _wingTip = { angle: 0, activity: 0 };
+
+function wingMotion(seconds, out){
+ const t=((seconds%LOOP)+LOOP)%LOOP;
+ let angle=0,activity=0;
+ for(let i=0;i<strokes.length;i++){
+  const stroke=strokes[i];
+  const u=(t-stroke.start)/stroke.duration;
+  if(u<0||u>1)continue;
+  let value;
+  if(u<.28)value=smoother(u/.28);
+  else if(u<.72)value=1-1.09*smoother((u-.28)/.44);
+  else value=-.09*(1-smoother((u-.72)/.28));
+  angle+=value*stroke.amplitude;
+  const sn=Math.sin(Math.PI*u);
+  const act=sn*sn;
+  if(act>activity)activity=act;
+ }
+ out.angle=angle;out.activity=activity;
+ return out;
+}
+function airborneWing(t, out){
+ const cycle=TAU*(8*t+1.2/1.1*(1-Math.cos(t*1.1))),wave=Math.cos(cycle);
+ out.angle=.40+.84*wave;out.activity=1;
+ return out;
+}
+
 const flightPath=new THREE.CatmullRomCurve3(Array.from({length:48},(_,i)=>{
  const a=i/48*TAU;return new THREE.Vector3(1.15*Math.sin(a),.32*Math.sin(a*2),.75*(Math.cos(a)-1));
 }),true,'centripetal');
 flightPath.arcLengthDivisions=1600;flightPath.updateArcLengths();
 const flightBasis=new THREE.Matrix4(),flightQuaternion=new THREE.Quaternion(),restQuaternion=new THREE.Quaternion();
+
+// flightPose 内部临时对象
+const _fp0 = new THREE.Vector3();
+const _fp1 = new THREE.Vector3();
+const _fp2 = new THREE.Vector3();
+const _fwd = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _normal = new THREE.Vector3();
+const _toCam = new THREE.Vector3();
+const _dorsal = new THREE.Vector3();
+const _right2 = new THREE.Vector3();
+const _fwd2 = new THREE.Vector3();
+const _before = new THREE.Vector3();
+const _after = new THREE.Vector3();
+const _bankQ = new THREE.Quaternion();
+const _yAxis = new THREE.Vector3(0, 1, 0);
+const _pose = { p: _fp0, quaternion: flightQuaternion, bank: 0 };
+
 function flightPose(t){
- const u=((t/FLIGHT_LOOP)%1+1)%1,p=flightPath.getPointAt(u);p.y=p.y*.8-.85;const forward=flightPath.getPointAt((u+.008)%1).sub(flightPath.getPointAt((u+.992)%1)).normalize();
+ const u=((t/FLIGHT_LOOP)%1+1)%1;
+ const p=flightPath.getPointAt(u,_fp0);
+ p.y=p.y*.8-.85;
+ flightPath.getPointAt((u+.008)%1,_fp1);
+ flightPath.getPointAt((u+.992)%1,_fp2);
+ const forward=_fwd.subVectors(_fp1,_fp2).normalize();
  forward.y*=.18;forward.normalize();
- const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize(),normal=new THREE.Vector3().crossVectors(right,forward).normalize();
- const toCamera=new THREE.Vector3().subVectors(camera.position,p).normalize();
- const dorsal=normal.clone().lerp(toCamera,.58).normalize();
- const right2=new THREE.Vector3().crossVectors(forward,dorsal).normalize(),forward2=new THREE.Vector3().crossVectors(dorsal,right2).normalize();
- const before=flightPath.getTangentAt((u+.998)%1),after=flightPath.getTangentAt((u+.002)%1);
- const turn=before.z*after.x-before.x*after.z;
- flightBasis.makeBasis(right2,forward2,dorsal);flightQuaternion.setFromRotationMatrix(flightBasis);
+ const right=_right.crossVectors(forward,_yAxis).normalize();
+ const normal=_normal.crossVectors(right,forward).normalize();
+ const toCamera=_toCam.subVectors(camera.position,p).normalize();
+ const dorsal=_dorsal.copy(normal).lerp(toCamera,.58).normalize();
+ const right2=_right2.crossVectors(forward,dorsal).normalize();
+ const forward2=_fwd2.crossVectors(dorsal,right2).normalize();
+ flightPath.getTangentAt((u+.998)%1,_before);
+ flightPath.getTangentAt((u+.002)%1,_after);
+ const turn=_before.z*_after.x-_before.x*_after.z;
+ flightBasis.makeBasis(right2,forward2,dorsal);
+ flightQuaternion.setFromRotationMatrix(flightBasis);
  const bank=THREE.MathUtils.clamp(-turn*4,-.20,.20);
- flightQuaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),bank));
- return {p,quaternion:flightQuaternion,bank};
+ _bankQ.setFromAxisAngle(_yAxis,bank);
+ flightQuaternion.multiply(_bankQ);
+ _pose.bank=bank;
+ return _pose;
 }
-function airborneWing(t){
- const cycle=TAU*(8*t+1.2/1.1*(1-Math.cos(t*1.1))),wave=Math.cos(cycle);
- return {angle:.40+.84*wave,activity:1};
-}
+
+const _restEuler = new THREE.Euler();
+const _tmpV = new THREE.Vector3();
+
 const fluxBounds=new THREE.Box3();
-for(let i=0;i<data.kind.length;i++){if(data.kind[i]===-3)continue;fluxBounds.expandByPoint(new THREE.Vector3().fromArray(data.p,i*3));}
+for(let i=0;i<data.kind.length;i++){if(data.kind[i]===-3)continue;fluxBounds.expandByPoint(_tmpV.fromArray(data.p,i*3));}
+
+// 复用 lastState，避免每帧分配小对象
+const _lastState = {
+    seconds: 0, dissolve: 0, entranceComplete: false, dissolveEnd: false,
+    takeoff: 0, phase: 0, wingAngle: 0, activity: 0, particles: 0, veinSegments: 0,
+};
+
 function renderAt(seconds){
  const elapsed=Math.max(0,seconds-B_START),phase=((seconds%LOOP)+LOOP)%LOOP/LOOP*TAU;
  const flightTime=Math.max(0,seconds-FLIGHT_START),takeoff=smoother(flightTime/1.8);
- const resting=elapsed<6.9?wingMotion(elapsed):{angle:0,activity:0};
- const air=airborneWing(flightTime),airTip=airborneWing(Math.max(0,flightTime-.018));
- const motion={angle:THREE.MathUtils.lerp(resting.angle,air.angle,takeoff),activity:THREE.MathUtils.lerp(resting.activity,1,takeoff)};
- const tip=takeoff>0?airTip:wingMotion(Math.max(0,elapsed-.105));
+ let resting;
+ if(elapsed<6.9)resting=wingMotion(elapsed,_wingResting);
+ else{_wingResting.angle=0;_wingResting.activity=0;resting=_wingResting;}
+ const air=airborneWing(flightTime,_wingAir);
+ const airTip=airborneWing(Math.max(0,flightTime-.018),_wingAirTip);
+ _wingMotion.angle=THREE.MathUtils.lerp(resting.angle,air.angle,takeoff);
+ _wingMotion.activity=THREE.MathUtils.lerp(resting.activity,1,takeoff);
+ const tip=takeoff>0?airTip:wingMotion(Math.max(0,elapsed-.105),_wingTip);
+
  const bo=Math.max(0,seconds-B_START);
  uniforms.uTime.value=bo/.75;uniforms.uUnfold.value=smoother(bo/INTRO_DURATION);uniforms.uFlight.value=takeoff;
  textUniforms.uTextIn.value=THREE.MathUtils.clamp(seconds/TEXT_IN,0,1);
@@ -292,11 +363,12 @@ function renderAt(seconds){
  textUniforms.uTime.value=seconds;
  textPoints.visible=seconds<TEXT_END+.4;
  darkBody.opacity=.73*smoother((bo/.75-1.2)/1.7);uniforms.uPhase.value=phase;
- uniforms.uForeAngle.value=.035+motion.angle;uniforms.uHindAngle.value=uniforms.uForeAngle.value;
- uniforms.uFlex.value=(tip.angle-motion.angle)*.16;uniforms.uActivity.value=motion.activity;
- const pose=flightPose(flightTime),hover=new THREE.Vector3(0,Math.sin(phase)*.035,0);
- butterfly.position.copy(hover).lerp(pose.p,takeoff);
- restQuaternion.setFromEuler(new THREE.Euler(0,Math.sin(phase)*.035,Math.sin(phase*2)*.012));
+ uniforms.uForeAngle.value=.035+_wingMotion.angle;uniforms.uHindAngle.value=uniforms.uForeAngle.value;
+ uniforms.uFlex.value=(tip.angle-_wingMotion.angle)*.16;uniforms.uActivity.value=_wingMotion.activity;
+
+ const pose=flightPose(flightTime);
+ butterfly.position.set(0,Math.sin(phase)*.035,0).lerp(pose.p,takeoff);
+ restQuaternion.setFromEuler(_restEuler.set(0,Math.sin(phase)*.035,Math.sin(phase*2)*.012));
  butterfly.quaternion.copy(restQuaternion).slerp(pose.quaternion,takeoff);
  const camDist=Math.max(1,camera.position.z-butterfly.position.z);
  butterfly.scale.setScalar(THREE.MathUtils.lerp(.81,.89,smoother(flightTime/9))*camDist/camera.position.z);
@@ -309,7 +381,19 @@ function renderAt(seconds){
  uniforms.uDustTop.value=fluxBounds.max.y;uniforms.uDustBottom.value=fluxBounds.min.y;
  darkBody.opacity*=1-smoother(uniforms.uDissolve.value/.12);
  renderer.setRenderTarget(mainTarget);renderer.render(scene,camera);pass(brightMat,brightTarget);blur(brightTarget,blurA,1.6/960,0);blur(blurA,blurB,0,1.6/540);blur(blurB,lowA,2/480,0);blur(lowA,lowB,0,2/270);pass(composeMat,null);
- lastState={seconds,dissolve:uniforms.uDissolve.value,entranceComplete:seconds>=TEXT_END,dissolveEnd:seconds>=FINISH_TIME,takeoff,phase,wingAngle:uniforms.uForeAngle.value,activity:uniforms.uActivity.value,particles:data.size.length,veinSegments:lineData.p.length/6};return lastState;
+
+ _lastState.seconds=seconds;
+ _lastState.dissolve=uniforms.uDissolve.value;
+ _lastState.entranceComplete=seconds>=TEXT_END;
+ _lastState.dissolveEnd=seconds>=FINISH_TIME;
+ _lastState.takeoff=takeoff;
+ _lastState.phase=phase;
+ _lastState.wingAngle=uniforms.uForeAngle.value;
+ _lastState.activity=uniforms.uActivity.value;
+ _lastState.particles=data.size.length;
+ _lastState.veinSegments=lineData.p.length/6;
+ lastState=_lastState;
+ return lastState;
 }
 function tick(now){
  if(!running)return;
@@ -318,8 +402,9 @@ function tick(now){
  if(!finishFired&&s>=FINISH_TIME){
   finishFired=true;running=false;rafId=0;
   const cb=onFinish;onFinish=null;if(cb)cb();
+  return;
  }
- if(running)rafId=requestAnimationFrame(tick);
+ rafId=requestAnimationFrame(tick);
 }
 function play(name,done){
  if(running)return;
@@ -336,9 +421,10 @@ function stop(){
 function setTime(t){
  running=false;if(rafId)cancelAnimationFrame(rafId);rafId=0;fixed=true;renderAt(t);
 }
+function anyBad(arr){for(let i=0;i<arr.length;i++){const v=arr[i];if(v!==v||v===Infinity||v===-Infinity)return 1;}return 0;}
 function audit(){
  return {points:data.size.length,textPoints:TEXT_COUNT,starField:0,internalResolution:[WIDTH,HEIGHT],
-  invalidValues:[...data.p,...data.size,...data.power].filter(v=>!Number.isFinite(v)).length,
+  invalidValues:anyBad(data.p)+anyBad(data.size)+anyBad(data.power),
   programErrors:renderer.info.programs.filter(p=>p.diagnostics&&!p.diagnostics.runnable).length,
   state:lastState};
 }

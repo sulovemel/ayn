@@ -1,3 +1,4 @@
+// app.js — 优化版
 // 主逻辑：口令校验、年份切换、计时、打字机、弹窗、特效编排
 
 (() => {
@@ -42,15 +43,18 @@
     const TYPE_LINES = 3;
 
     let currentKey = 'now';
-    let butterfly = null; // 初始页蝴蝶舞台（解锁动画）
-    let unlocking = false; // 解锁动画播放中
+    let butterfly = null;
+    let unlocking = false;
 
     // 背景：随年份“渐渐遗忘”（越久远越黯淡、模糊）
+    let _lastBgOpacity = null;
     function paintBg(opacity) {
         const o = opacity == null ? 0.7 : Number(opacity);
-        const clarity = Math.max(0, Math.min(1, 1 - (o - 0.55) / 0.45)); // 小→1 清晰，大→0 模糊
-        const veil = 0.88 - clarity * 0.46; // 柔光罩 0.88(最模糊/最朦胧) → 0.42(最清晰/最清亮)
-        const blur = (1 - clarity) * 22; // 模糊 22px → 0
+        if (o === _lastBgOpacity) return;
+        _lastBgOpacity = o;
+        const clarity = Math.max(0, Math.min(1, 1 - (o - 0.55) / 0.45));
+        const veil = 0.88 - clarity * 0.46;
+        const blur = (1 - clarity) * 22;
         els.bg.style.setProperty('--veil', veil.toFixed(3));
         els.bg.style.setProperty('--blur', blur.toFixed(2) + 'px');
         els.bg.style.setProperty('--fade', (1 - clarity).toFixed(3));
@@ -73,9 +77,19 @@
         return y + (to - anniv) / (next - anniv);
     }
 
+    // 缓存上次解析的日期字符串对应的 Date，避免每秒重复解析
+    let _diffCacheStr = null;
+    let _diffCacheFrom = null;
+
     function diff(target) {
-        // 统一转成 2016/12/24 形式，确保各浏览器按本地时间解析
-        const from = new Date(target.replace(/-/g, '/'));
+        let from;
+        if (target === _diffCacheStr) {
+            from = _diffCacheFrom;
+        } else {
+            from = new Date(target.replace(/-/g, '/'));
+            _diffCacheStr = target;
+            _diffCacheFrom = from;
+        }
         const now = Date.now();
         let ms = Math.max(0, now - from.getTime());
         const days = Math.floor(ms / 86400000);
@@ -85,19 +99,22 @@
         const mins = Math.floor(ms / 60000);
         const secs = Math.floor((ms - mins * 60000) / 1000);
         const yearsRaw = yearsBetween(from, new Date(now));
-        // 截断（而非四舍五入）到两位小数，确保十周年当天才显示 10.00，与里程碑颜色同步
         const years = (Math.floor(yearsRaw * 100) / 100).toFixed(2);
         return { days, hours, mins, secs, years, yearsRaw };
     }
 
     const pad = (n) => String(n).padStart(2, '0');
 
+    let _lastMilestone = null;
     function renderClock() {
         const d = diff(START_DATE);
         els.days.textContent = `${d.days} 天 · ${d.years} 年`;
         els.clock.textContent = `${pad(d.hours)}:${pad(d.mins)}:${pad(d.secs)}`;
-        // 年数满 10 年，换一次炫丽颜色（用未取整的精确值，正好十周年当天点亮）
-        els.days.classList.toggle('milestone', d.yearsRaw >= 10);
+        const milestone = d.yearsRaw >= 10;
+        if (milestone !== _lastMilestone) {
+            _lastMilestone = milestone;
+            els.days.classList.toggle('milestone', milestone);
+        }
     }
 
     // 天数快照：仅设置一次，不随时间实时刷新
@@ -181,7 +198,6 @@
         el.className = 'typed-line typing';
         els.typed.appendChild(el);
 
-        // 超出显示行数：整条轨道平滑上移一行，最上面的行随之滑出
         if (els.typed.children.length > TYPE_LINES) {
             const top = els.typed.firstElementChild;
             if (top && top !== el) {
@@ -191,7 +207,6 @@
                 void els.typed.offsetHeight;
                 els.typed.style.transition = '';
                 els.typed.style.transform = 'translateY(0)';
-                // 滑动结束后移除顶部旧行：位移归零，视觉上无任何变化
                 setTimeout(() => {
                     if (!els.typed.contains(top)) return;
                     els.typed.style.transition = 'none';
@@ -241,7 +256,6 @@
         if (els.brand) els.brand.classList.remove('hidden');
         els.entryBtn.classList.add('hidden');
         els.nameWrap.classList.remove('hidden');
-        // 默认隐藏名字（整段文字），点击眼睛图标才显示
         els.nameWrap.classList.add('masked');
         els.nameEye.setAttribute('aria-pressed', 'true');
         els.nameEye.setAttribute('aria-label', '显示名字');
@@ -257,7 +271,7 @@
         if (FX && FX.petals) FX.petals(true);
     }
 
-    // 名字摘要：源码只保存 SHA-256 摘要，运行时就地比对，不出现明文
+    // 名字摘要
     const SHA256_K = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
         0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -342,7 +356,6 @@
                     b.toString(16).padStart(2, '0')
                 ).join('');
             } catch (e) {
-                // 落到纯 JS 实现
             }
         }
         return sha256Hex(bytes);
@@ -357,7 +370,6 @@
             els.gate.classList.remove('leaving');
             enter(name);
         };
-        // 没有蝴蝶舞台（无 WebGL / 初始化失败）：不放动画，直接展开正文
         if (butterfly) butterfly.play(name, go);
         else setTimeout(go, 120);
     }
@@ -400,7 +412,6 @@
         if (e.key === 'Escape') closeModal();
     });
 
-    // 名字标签：眼睛图标 显示 / 隐藏
     if (els.nameEye) {
         els.nameEye.addEventListener('click', () => {
             const masked = els.nameWrap.classList.toggle('masked');
@@ -409,7 +420,6 @@
         });
     }
 
-    // 红字警醒提示：眼睛图标 显示 / 隐藏（跨页共享状态）
     if (els.alert && els.alertEye) {
         const root = document.documentElement;
         const syncEye = () => {
@@ -435,7 +445,6 @@
         els.bg.classList.add('off');
         els.app.classList.add('hidden');
         els.gate.classList.remove('hidden');
-        // 蝴蝶舞台由 js/butterfly3d.js 提供（Three.js 粒子蝶，无背…
         if (window.ButterflyStage) butterfly = window.ButterflyStage(els.butterfly);
     }
 })();

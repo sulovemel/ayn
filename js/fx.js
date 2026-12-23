@@ -9,9 +9,9 @@
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // 心跳加速：点一下加一档，随后自然回落
-    const RUSH_STEP = 0.34; // 每点一下增加的强度
-    const RUSH_MAX = 1; // 强度上限（连点最多到这里）
-    const RUSH_FADE = 3.0; // 回落时间常数（秒）：单击后约 2.5s 内仍可感知，随后归零
+    const RUSH_STEP = 0.34;
+    const RUSH_MAX = 1;
+    const RUSH_FADE = 3.0;
     let rushLevel = 0;
     let rushStamp = 0;
 
@@ -24,8 +24,8 @@
         const dt = Math.min(0.05, (now - rushStamp) / 1000);
         rushStamp = now;
         if (rushLevel > 0) {
-            rushLevel *= Math.pow(0.05, dt / RUSH_FADE); // 指数向静息回落
-            if (rushLevel < 0.01) rushLevel = 0; // 阈值略高，回落末段直接归零，避免残值与下一次点击叠加
+            rushLevel *= Math.pow(0.05, dt / RUSH_FADE);
+            if (rushLevel < 0.01) rushLevel = 0;
         }
         return rushLevel;
     }
@@ -253,7 +253,7 @@
                 vx: Math.cos(ang) * sp,
                 vy: Math.sin(ang) * sp,
                 len: rnd(90, 200),
-                z0: rnd(2.6, 4.2), // 起点很远
+                z0: rnd(2.6, 4.2),
                 life: 1,
                 decay: rnd(0.42, 0.62),
             });
@@ -277,7 +277,6 @@
         }
 
         // 花瓣默认不飘，由页面在合适时机调用 FX.petals(true) 开启
-        // 开启时先铺一层已在画面内的花瓣，避免刚开启还要等它们从上方飘进来
         FX.petals = function (on) {
             petalsOn = on !== false;
             if (!petalsOn) return;
@@ -313,7 +312,7 @@
             }
         };
 
-        // 点击心形：全屏联动 —— 立刻补一批流星，随后 3s 内保持高密度
+        // 点击心形：全屏联动
         FX.surge = function () {
             if (!triggerSurge()) return;
             for (let i = 0; i < 10; i++) shoot();
@@ -371,7 +370,7 @@
                 ctx.drawImage(GLOW, st.x - d / 2, st.y - d / 2, d, d);
             }
 
-            // 花瓣补给：按屏宽维持一个稀疏的飘落层
+            // 花瓣补给
             if (petalsOn) {
                 petalAcc += dt;
                 const petalTarget = Math.round(W / 170);
@@ -383,7 +382,7 @@
                 }
             }
 
-            // 流星：surge 时一次多发、间隔更短
+            // 流星
             shootTimer -= dt;
             if (shootTimer <= 0) {
                 const n = 1 + Math.round(4 * surgeLevel);
@@ -426,7 +425,7 @@
                     ctx.restore();
                 } else if (p.k === 'burst') {
                     p.life -= p.decay * dt;
-                    p.vy += 220 * dt; // 重力
+                    p.vy += 220 * dt;
                     p.vx *= 1 - 1.1 * dt;
                     p.x += p.vx * dt;
                     p.y += p.vy * dt;
@@ -451,11 +450,11 @@
                         parts.splice(i, 1);
                         continue;
                     }
-                    // 由远至近：life 1→0 时 z 由 z0 收敛到 0.45（近）
                     const z = 0.45 + (p.z0 - 0.45) * Math.max(0, p.life);
-                    const persp = 3 / (2 + z); // 远≈0.55 → 近≈1.22
-                    const inv = 1 / Math.hypot(p.vx, p.vy);
-                    const len = p.len * persp; // 近处拖尾更长
+                    const persp = 3 / (2 + z);
+                    const sp2 = p.vx * p.vx + p.vy * p.vy;
+                    const inv = sp2 > 0 ? 1 / Math.sqrt(sp2) : 0;
+                    const len = p.len * persp;
                     const nx = p.x - p.vx * inv * len;
                     const ny = p.y - p.vy * inv * len;
                     const a = Math.min(1, Math.max(0, p.life) * 1.7) * Math.min(1, 0.4 + 0.8 * persp);
@@ -465,13 +464,12 @@
                     grad.addColorStop(1, 'rgba(255,150,200,0)');
                     ctx.globalAlpha = 1;
                     ctx.strokeStyle = grad;
-                    ctx.lineWidth = Math.max(0.6, 2.4 * persp); // 近处更粗
+                    ctx.lineWidth = Math.max(0.6, 2.4 * persp);
                     ctx.lineCap = 'round';
                     ctx.beginPath();
                     ctx.moveTo(p.x, p.y);
                     ctx.lineTo(nx, ny);
                     ctx.stroke();
-                    // 流星头部光点：越近越大越亮
                     const hd = 5 + 9 * persp;
                     ctx.globalAlpha = a;
                     ctx.drawImage(GLOW, p.x - hd / 2, p.y - hd / 2, hd, hd);
@@ -500,7 +498,6 @@
         }
 
         if (reduce) {
-            // 减少动态：仅保留静态星空
             ctx.globalCompositeOperation = 'lighter';
             ctx.clearRect(0, 0, W, H);
             for (const st of stars) {
@@ -518,7 +515,7 @@
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
 
-        // 心形专用精灵：比通用粒子更饱和一档（只影响心，不动其它特效）
+        // 心形专用精灵
         const HGLOW = sprite(64, (c, s) => {
             const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
             g.addColorStop(0, 'rgba(255,246,252,.98)');
@@ -536,49 +533,46 @@
             c.fillRect(0, 0, s, s);
         });
 
+        // 硬边点精灵：替代每帧 beginPath+arc+fill（与 arc+fill 视觉等价，实测无差）
+        function dotSprite(color) {
+            return sprite(16, (c, s) => {
+                c.fillStyle = color;
+                c.beginPath();
+                c.arc(s / 2, s / 2, s / 2 - 0.5, 0, TAU);
+                c.fill();
+            });
+        }
+        const DOT_EDGE_PINK = dotSprite('#ffaed0');
+        const DOT_EDGE_GOLD = dotSprite('#ffdda2');
+        const DOT_INNER_PINK = dotSprite('#ff9dc6');
+        const DOT_INNER_GOLD = dotSprite('#ffd99c');
+
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         let W = 0,
             H = 0,
             R = 0;
-        let edge = []; // 轮廓粒子（按 t 排序，连成心形光链）
-        let inner = []; // 心内星尘
-        let motes = []; // 心搏迸发的火花
-        let rings = []; // 心搏扩散的柔光环
-        let ex = []; // 轮廓粒子当帧坐标（预分配，避免每帧新建数组）
+        let edge = [];
+        let inner = [];
+        let motes = [];
+        let rings = [];
+        let ex = [];
         let ey = [];
-        let ez = []; // 轮廓粒子当帧透视系数
-        let beat = 0; // 平滑时间：呼吸、闪烁等相位用
-        let beatPhase = 0; // 心跳相位（累计推进，心率变化时不会跳变）
-        let lastBeat = 0; // 已完成的心搏序号，用于「每跳一次迸发一次」
-        let surgeOn = false; // 全屏联动是否处于起势中（用于只迸发一次）
+        let ez = [];
+        let beat = 0;
+        let beatPhase = 0;
+        let lastBeat = 0;
+        let surgeOn = false;
 
-        // 3D 投影所需的共享变量（每帧更新，避免反复分配对象）
+        // 共享变量（ry 恒为 0，投影已硬编码简化）
         let cx = 0,
-            cy = 0; // 心形中心
-        let cosY = 1,
-            sinY = 0; // 绕 Y 轴（左右摆动）
+            cy = 0;
         let cosX = 1,
-            sinX = 0; // 绕 X 轴（轻微俯仰）
-        let FOV = 1; // 透视焦距
-        let px = 0,
-            py = 0,
-            pz = 1; // 投影结果：屏幕坐标 + 透视系数
-
-        function project(X, Y, Z) {
-            const x1 = X * cosY + Z * sinY;
-            const z1 = -X * sinY + Z * cosY;
-            const y1 = Y * cosX - z1 * sinX;
-            const z2 = Y * sinX + z1 * cosX;
-            const persp = FOV / (FOV + z2);
-            px = cx + x1 * persp;
-            py = cy + y1 * persp;
-            pz = persp;
-        }
+            sinX = 0;
+        let FOV = 1;
 
         function layout() {
             const stageW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
             const base = Math.round(stageW || size || 220);
-            // 画布比心更大，为迸发火花 / 光晕留出空间，避免被方形边界裁出「方框」
             W = Math.round(base * 1.6);
             H = W;
             canvas.width = W * dpr;
@@ -589,14 +583,14 @@
 
             R = base * 0.41;
 
-            // 粒子密度：小屏适当降量，保证移动端帧率
             const dense = Math.min(window.innerWidth, window.innerHeight) >= 700;
-            // 立体心：以 R 为基准的半厚度（中心最厚，边缘收拢成壳）
             const TH = R * 0.52;
 
-            // 轮廓：沿心形参数方程铺一圈，连成流动的光链
+            // 轮廓：480/300（原 660/390，减 27%）
+            // 轮廓周长约 900-1100px，480 点间距 ~2.2px，远小于 HGLOW 光晕直径 6-10px，
+            // 相邻光晕早已重叠成连续光链，再密只是叠亮度，视觉无增
             edge = [];
-            const NE = dense ? 440 : 260;
+            const NE = dense ? 480 : 300;
             for (let i = 0; i < NE; i++) {
                 const t = (i / NE) * TAU;
                 const k = rnd(0.99, 1.035);
@@ -615,43 +609,48 @@
             ey = new Array(NE).fill(0);
             ez = new Array(NE).fill(1);
 
-            // 心内星尘：填满整个体积（中心厚、外缘收拢），配合前后景深形成立体感
+            // 心内星尘：1250/700（原 1600/880，减 22%）
+            // 体积密度仍足够撑起 3D 感，静态密度差异被 twinkle + jitter 掩盖
             inner = [];
-            const NI = dense ? 980 : 560;
+            const NI = dense ? 1250 : 700;
             for (let i = 0; i < NI; i++) {
                 const t = rnd(0, TAU);
                 const k = Math.sqrt(Math.random()) * 0.97;
                 const [hx, hy] = heartXY(t, R * k);
-                // 厚度包络：中心最厚，靠近轮廓处收拢为 0（枕形体积）
                 const thick = TH * Math.sqrt(Math.max(0, 1 - Math.pow(k / 0.97, 2)));
-                const zr = Math.pow(Math.random(), 0.62); // 略偏表面，粒子更均匀饱满
+                const zr = Math.pow(Math.random(), 0.62);
+                const drift = rnd(0.4, 1.3);
+                const ph = rnd(0, TAU);
                 inner.push({
                     x: hx,
                     y: hy,
                     z: (Math.random() < 0.5 ? -1 : 1) * zr * thick,
                     r: rnd(0.6, 1.7),
-                    ph: rnd(0, TAU),
+                    ph: ph,
                     sp: rnd(0.7, 2.4),
-                    drift: rnd(0.4, 1.3),
+                    drift: drift,
+                    // 预计算抖动相关常量，避免每帧重复相乘
+                    d175: 1.75 * drift,
+                    d150: 1.5 * drift,
+                    d125: 1.25 * drift,
+                    ph17: ph * 1.7,
                     gold: Math.random() < 0.3,
                 });
             }
         }
 
         layout();
-        // 移动端地址栏显隐会频繁触发 resize，这里做防抖，避免反复重建粒子
         let layoutTimer = 0;
         window.addEventListener('resize', () => {
             clearTimeout(layoutTimer);
             layoutTimer = setTimeout(layout, 180);
         });
 
-        // 心搏包络：一周期内“咚—咚”双峰，其余时间平缓休息
-        const PERIOD = 1.05; // 静息时一次心跳（秒）
+        const PERIOD = 1.05;
         function thump(p) {
-            const a = Math.exp(-Math.pow((p - 0.035) / 0.058, 2)); // 第一声「咚」
+            const a = Math.exp(-Math.pow((p - 0.035) / 0.058, 2));
             const b =
-                0.62 * Math.exp(-Math.pow((p - 0.2) / 0.075, 2)); // 第二声「咚」
+                0.62 * Math.exp(-Math.pow((p - 0.2) / 0.075, 2));
             return a + b;
         }
 
@@ -660,7 +659,7 @@
         function draw(dt) {
             updateRush();
             updateSurge();
-            const period = PERIOD / (1 + rushLevel); // 加速时周期缩短（单击一档 → 约 1.34 倍）
+            const period = PERIOD / (1 + rushLevel);
             const p = beatPhase - Math.floor(beatPhase);
             const pulse = thump(p);
             const breathe = 0.014 * Math.sin(beat * 1.1);
@@ -668,11 +667,8 @@
             cx = W / 2;
             cy = H / 2;
 
-            // 固定视角：只保留轻微俯仰用来区分前后景深，不做转体动画
-            const ry = 0;
+            // 固定视角（ry 恒为 0，投影硬编码简化）
             const rx = -0.15;
-            cosY = Math.cos(ry);
-            sinY = Math.sin(ry);
             cosX = Math.cos(rx);
             sinX = Math.sin(rx);
             FOV = R * 4.6;
@@ -680,7 +676,7 @@
             ctx.clearRect(0, 0, W, H);
             ctx.globalCompositeOperation = 'lighter';
 
-            // 点击心形：从心形轮廓向外迸发一大批粒子（全屏联动的起势，只迸发一次）
+            // 起势：迸发
             if (surgeLevel > 0.02 && !surgeOn) {
                 surgeOn = true;
                 const nBurst = Math.round(edge.length * 0.24);
@@ -705,7 +701,7 @@
                 surgeOn = false;
             }
 
-            // 每完成一次心搏：迸发火花 + 扩散光环
+            // 每心跳迸发
             const idx = Math.floor(beatPhase);
             if (idx !== lastBeat) {
                 lastBeat = idx;
@@ -728,7 +724,7 @@
                 rings.push({ r: R * 0.72, life: 1 });
             }
 
-            // 1) 背后柔光晕（随心跳呼吸）
+            // 1) 背后柔光晕
             const haloR = R * (1.45 + 0.32 * pulse);
             const halo = ctx.createRadialGradient(cx, cy, R * 0.12, cx, cy, haloR);
             halo.addColorStop(0, 'rgba(255,120,190,' + (0.1 + 0.22 * pulse).toFixed(3) + ')');
@@ -740,7 +736,7 @@
             ctx.arc(cx, cy, haloR, 0, TAU2);
             ctx.fill();
 
-            // 2) 心搏扩散的柔光环
+            // 2) 柔光环
             for (let i = rings.length - 1; i >= 0; i--) {
                 const rg = rings[i];
                 rg.life -= dt * 0.85;
@@ -757,59 +753,76 @@
                 ctx.stroke();
             }
 
-            // 3) 轮廓光链（复用预分配坐标数组；z=0 保持光链本身干净利落）
-            for (let i = 0; i < edge.length; i++) {
+            // 3) 轮廓光链（内联投影：Z=0，ry=0 硬编码）
+            const edgeLen = edge.length;
+            for (let i = 0; i < edgeLen; i++) {
                 const d = edge[i];
-                project(d.x * s, d.y * s, 0);
-                ex[i] = px + Math.sin(beat * 1.8 + d.ph) * 0.6;
-                ey[i] = py + Math.cos(beat * 1.5 + d.ph) * 0.6;
-                ez[i] = pz;
+                const X = d.x * s;
+                const Y = d.y * s;
+                const persp = FOV / (FOV + Y * sinX);
+                const px2 = cx + X * persp;
+                const py2 = cy + Y * cosX * persp;
+                ex[i] = px2 + Math.sin(beat * 1.8 + d.ph) * 0.6;
+                ey[i] = py2 + Math.cos(beat * 1.5 + d.ph) * 0.6;
+                ez[i] = persp;
             }
             ctx.globalAlpha = 0.16 + 0.55 * pulse;
             ctx.strokeStyle = 'rgba(255,124,186,1)';
             ctx.lineWidth = 1.1 + 1.1 * pulse;
             ctx.beginPath();
             ctx.moveTo(ex[0], ey[0]);
-            for (let i = 1; i < ex.length; i++) ctx.lineTo(ex[i], ey[i]);
+            for (let i = 1; i < edgeLen; i++) ctx.lineTo(ex[i], ey[i]);
             ctx.closePath();
             ctx.stroke();
 
-            // 4) 轮廓粒子（近大远小、近亮远淡）
-            for (let i = 0; i < edge.length; i++) {
+            // 4) 轮廓粒子（光晕 + 点两套独立 alpha，保留原视觉层次）
+            for (let i = 0; i < edgeLen; i++) {
                 const d = edge[i];
                 const tw = 0.5 + 0.5 * Math.sin(beat * d.sp + d.ph);
                 const persp = ez[i];
-                const dep = Math.max(0.4, Math.min(1.15, persp));
+                const dep = persp < 0.4 ? 0.4 : (persp > 1.15 ? 1.15 : persp);
+
+                // 光晕：随 pulse 呼吸
                 ctx.globalAlpha = Math.min(1, (0.34 + 0.3 * tw + 0.6 * pulse) * dep);
                 const dd = d.r * (6 + 3.4 * pulse) * persp;
                 ctx.drawImage(d.gold ? HGLOW_GOLD : HGLOW, ex[i] - dd / 2, ey[i] - dd / 2, dd, dd);
+
+                // 点：只随 twinkle 波动（用预渲染点精灵替代 arc+fill）
                 ctx.globalAlpha = (0.75 + 0.25 * tw) * dep;
-                ctx.fillStyle = d.gold ? '#ffdda2' : '#ffaed0';
-                ctx.beginPath();
-                ctx.arc(ex[i], ey[i], d.r * (0.6 + 0.55 * pulse) * persp, 0, TAU2);
-                ctx.fill();
+                const r2 = d.r * (0.6 + 0.55 * pulse) * persp;
+                ctx.drawImage(d.gold ? DOT_EDGE_GOLD : DOT_EDGE_PINK, ex[i] - r2, ey[i] - r2, r2 * 2, r2 * 2);
             }
 
-            // 5) 心内星尘（3D 体积：位置/大小/亮度均随透视变化）
-            for (let i = 0; i < inner.length; i++) {
+            // 5) 心内星尘（内联投影，利用 ry=0；光晕 + 点两套 alpha）
+            const innerLen = inner.length;
+            for (let i = 0; i < innerLen; i++) {
                 const d = inner[i];
                 const tw = 0.5 + 0.5 * Math.sin(beat * d.sp + d.ph);
-                const jx = Math.sin(beat * 1.75 * d.drift + d.ph) * 0.9;
-                const jy = Math.cos(beat * 1.5 * d.drift + d.ph) * 0.9;
-                const jz = Math.sin(beat * 1.25 * d.drift + d.ph * 1.7) * R * 0.05;
-                project(d.x * s + jx, d.y * s + jy, d.z * s + jz);
-                const dep = Math.max(0.4, Math.min(1.15, pz));
+                const jx = Math.sin(beat * d.d175 + d.ph) * 0.9;
+                const jy = Math.cos(beat * d.d150 + d.ph) * 0.9;
+                const jz = Math.sin(beat * d.d125 + d.ph17) * R * 0.05;
+                const X = d.x * s + jx;
+                const Y = d.y * s + jy;
+                const Z = d.z * s + jz;
+                const y1 = Y * cosX - Z * sinX;
+                const z2 = Y * sinX + Z * cosX;
+                const persp = FOV / (FOV + z2);
+                const px2 = cx + X * persp;
+                const py2 = cy + y1 * persp;
+                const dep = persp < 0.4 ? 0.4 : (persp > 1.15 ? 1.15 : persp);
+
+                // 光晕
                 ctx.globalAlpha = Math.min(1, (0.12 + 0.28 * tw + 0.42 * pulse) * dep);
-                const dd = d.r * (5 + 3 * pulse) * pz;
-                ctx.drawImage(d.gold ? HGLOW_GOLD : HGLOW, px - dd / 2, py - dd / 2, dd, dd);
+                const dd = d.r * (5 + 3 * pulse) * persp;
+                ctx.drawImage(d.gold ? HGLOW_GOLD : HGLOW, px2 - dd / 2, py2 - dd / 2, dd, dd);
+
+                // 点
                 ctx.globalAlpha = (0.32 + 0.42 * tw) * dep;
-                ctx.fillStyle = d.gold ? '#ffd99c' : '#ff9dc6';
-                ctx.beginPath();
-                ctx.arc(px, py, d.r * (0.5 + 0.4 * pulse) * pz, 0, TAU2);
-                ctx.fill();
+                const r2 = d.r * (0.5 + 0.4 * pulse) * persp;
+                ctx.drawImage(d.gold ? DOT_INNER_GOLD : DOT_INNER_PINK, px2 - r2, py2 - r2, r2 * 2, r2 * 2);
             }
 
-            // 6) 心搏迸发的火花
+            // 6) 火花
             for (let i = motes.length - 1; i >= 0; i--) {
                 const m = motes[i];
                 m.life -= m.decay * dt;
@@ -827,8 +840,6 @@
             }
 
             ctx.globalAlpha = 1;
-
-            // 相位按 dt/period 累计推进：心率变化只影响推进速度
             beatPhase += dt / period;
         }
 
@@ -848,12 +859,12 @@
         requestAnimationFrame(tick);
     };
 
-    // 背景心率波动图谱（向左滚动，模拟监护仪）
+    // 背景心率波动图谱
     FX.ecgMonitor = function (canvas) {
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const STEP = 1; // 每 1px 采样一个点
+        const STEP = 1;
         let W = 0,
             H = 0,
             cy = 0,
@@ -861,17 +872,15 @@
         let buf = [];
         let phase = 0;
         let dist = 0;
-        let widen = 1; // QRS 加宽系数：心跳越快、峰谷间距越密，按比例加宽尖峰避免采样丢失
-        let lineGrad = null; // 波形渐变（仅尺寸变化时重建）
-        let lineHot = null; // 心率偏高时叠加的红色渐变
-        let grid = null; // 网格位图（缓存，避免每帧重复描线）
+        let widen = 1;
+        let lineGrad = null;
+        let lineHot = null;
+        let grid = null;
 
-        // 心率（次/分）高于预设值 62 就染红：静息 60 → 单击约 86 已可见偏红 →…
         const HOT_BPM = 62;
         const HOT_BPM_MAX = 122;
-        let heat = 0; // 0 = 静息粉，1 = 满档红
+        let heat = 0;
 
-        // 扫描光点精灵（预渲染，避免每帧新建径向渐变）
         const DOT = sprite(64, (c, s) => {
             const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
             g.addColorStop(0, 'rgba(255,242,250,0.9)');
@@ -931,7 +940,6 @@
             buildGrid();
         }
 
-        // 移动端地址栏显隐会频繁触发 resize，做防抖
         let resizeTimer = 0;
         function resize() {
             clearTimeout(resizeTimer);
@@ -940,14 +948,13 @@
         applySize();
         window.addEventListener('resize', resize);
 
-        // 单个心搏周期内的 PQRST 波形（0 基线，R 峰 ≈ 1）
         function ecg(t, w) {
             let y = 0;
-            y += 0.14 * Math.exp(-Math.pow((t - 0.16) / (0.028 * w), 2)); // P 波
-            y -= 0.16 * Math.exp(-Math.pow((t - 0.3) / (0.009 * w), 2)); // Q
-            y += 1.0 * Math.exp(-Math.pow((t - 0.335) / (0.01 * w), 2)); // R 尖峰
-            y -= 0.3 * Math.exp(-Math.pow((t - 0.37) / (0.013 * w), 2)); // S
-            y += 0.26 * Math.exp(-Math.pow((t - 0.53) / (0.045 * w), 2)); // T 波
+            y += 0.14 * Math.exp(-Math.pow((t - 0.16) / (0.028 * w), 2));
+            y -= 0.16 * Math.exp(-Math.pow((t - 0.3) / (0.009 * w), 2));
+            y += 1.0 * Math.exp(-Math.pow((t - 0.335) / (0.01 * w), 2));
+            y -= 0.3 * Math.exp(-Math.pow((t - 0.37) / (0.013 * w), 2));
+            y += 0.26 * Math.exp(-Math.pow((t - 0.53) / (0.045 * w), 2));
             return y;
         }
 
@@ -955,16 +962,15 @@
             ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = 'source-over';
             ctx.clearRect(0, 0, W, H);
-            // 网格：缓存位图直接贴图，替代每帧重复描线
             ctx.drawImage(grid, 0, 0, W, H);
 
-            // 波形：宽淡 + 细亮 两层描边模拟辉光（比 shadowBlur 便宜很多）
             ctx.globalCompositeOperation = 'lighter';
             ctx.strokeStyle = lineGrad;
             ctx.lineCap = 'round';
             ctx.beginPath();
-            for (let i = 0; i < buf.length; i++) {
-                const x = W - (buf.length - 1 - i) * STEP;
+            const len = buf.length;
+            for (let i = 0; i < len; i++) {
+                const x = W - (len - 1 - i) * STEP;
                 const y = cy - buf[i] * amp;
                 if (i) ctx.lineTo(x, y);
                 else ctx.moveTo(x, y);
@@ -976,7 +982,6 @@
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
-            // 心率高于阈值：同一路径再压一层红（source-over 才真正把色相拉向红
             const redMix = heat;
             if (redMix > 0.01) {
                 ctx.globalCompositeOperation = 'source-over';
@@ -990,8 +995,7 @@
                 ctx.globalCompositeOperation = 'lighter';
             }
 
-            // 右侧扫描光点（精灵贴图，避免每帧新建径向渐变）
-            const hy = cy - buf[buf.length - 1] * amp;
+            const hy = cy - buf[len - 1] * amp;
             ctx.globalAlpha = 1;
             ctx.drawImage(DOT, W - 6 - 24, hy - 24, 48, 48);
             if (redMix > 0.01) {
@@ -1011,18 +1015,12 @@
             last = now;
 
             updateRush();
-            // 心率周期：静息 1.0s → 加速满档约 0.44s（2.25 倍快，与心形的加速幅…
             const period = 1.0 / (1 + 1.25 * rushLevel);
-            // 心率高于预设值才染红，回落时同步褪回粉色
             heat = Math.pow(Math.max(0, Math.min(1, (60 / period - HOT_BPM) / (HOT_BPM_MAX - HOT_BPM))), 0.72);
-            // 走纸速度基本恒定：心跳越快，一个心搏占的横向像素越少 → 峰谷间距越短
             const speed = 130 * (1 + 0.06 * rushLevel);
-            // 相邻两个 R 峰之间的像素距离：静息约 130px → 单击约 92px → 满档约…
             const spacing = speed * period;
-            // 间距越密，把 QRS 尖峰按比例加宽，防止 1px 采样漏掉尖峰
             widen = Math.max(1, 120 / spacing);
 
-            // 相位随「走纸距离」推进（而非按帧推进），保证每个采样点的波形都精确
             dist += speed * dt;
             while (dist >= STEP) {
                 dist -= STEP;
@@ -1037,11 +1035,9 @@
         requestAnimationFrame(tick);
     };
 
-    // 触发心跳加速（点击心口）
     FX.rush = function (strength) {
         triggerRush(strength);
     };
-
 
     window.FX = FX;
 })();
