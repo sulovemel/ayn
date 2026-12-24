@@ -23,18 +23,18 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFi
 const scene=new THREE.Scene();scene.background=null;
 const camera=new THREE.PerspectiveCamera(22.9,16/9,.1,80);camera.position.set(0,0,15.9);camera.lookAt(0,0,0);
 const CAM_Z=15.9;
-let _lastResizeW = 0, _lastResizeH = 0;let _camBaseZ = CAM_Z;
+let _lastResizeW = 0, _lastResizeH = 0;
 function resize(){
  const w=canvas.clientWidth||window.innerWidth||1,h=canvas.clientHeight||window.innerHeight||1;
  if (w === _lastResizeW && h === _lastResizeH) return;
  _lastResizeW = w; _lastResizeH = h;
  renderer.setSize(w,h,false);
- const a=w/h;camera.aspect=a;camera.position.z=CAM_Z*(a<1.32?1.32/a:1);_camBaseZ=camera.position.z;camera.updateProjectionMatrix();
+ const a=w/h;camera.aspect=a;camera.position.z=CAM_Z*(a<1.32?1.32/a:1);camera.updateProjectionMatrix();
 }
 window.addEventListener('resize',resize);
 const butterfly=new THREE.Group();scene.add(butterfly);
 let seed=11042;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}const range=(a,b)=>a+(b-a)*rand();
-const TEXT_IN=1.9,TEXT_HOLD=1.3,TEXT_MORPH=2.3,TEXT_END=TEXT_IN+TEXT_HOLD+TEXT_MORPH;const B_START=TEXT_IN+TEXT_HOLD+.6;const INTRO_DURATION=5.0,FLIGHT_START=9.9,FLIGHT_LOOP=13,FLIGHT_SPAN=9.7,RISE_START=19.6,RISE_DURATION=2.1,DISSOLVE_START=20.9,DISSOLVE_DURATION=2.6;
+const TEXT_IN=1.9,TEXT_HOLD=1.3,TEXT_MORPH=2.3,TEXT_END=TEXT_IN+TEXT_HOLD+TEXT_MORPH;const B_START=TEXT_IN+TEXT_HOLD+.6;const INTRO_DURATION=5.0,FLIGHT_START=9.9,FLIGHT_LOOP=13,RISE_START=19.6,RISE_DURATION=2.1,DISSOLVE_START=20.9,DISSOLVE_DURATION=2.6;
 const FINISH_TIME=DISSOLVE_START+2.4;
 const uniforms={uDustTop:{value:2},uDustBottom:{value:-2},uDissolve:{value:0},uFlight:{value:0},uTime:{value:0},uUnfold:{value:0},uPhase:{value:0},uPixel:{value:WIDTH/1920},uForeAngle:{value:.035},uHindAngle:{value:.035},uFlex:{value:0},uActivity:{value:0},uHaloWidth:{value:1},uHaloStrength:{value:1}};
 const deformation=`
@@ -255,7 +255,7 @@ function smoother(x){x=Math.max(0,Math.min(1,x));return x*x*x*(x*(x*6-15)+10);}
 const _wingResting = { angle: 0, activity: 0 };
 const _wingAir = { angle: 0, activity: 0 };
 const _wingAirTip = { angle: 0, activity: 0 };
-const _wingMotion = { angle: 0, activity: 0, wave: 0 };
+const _wingMotion = { angle: 0, activity: 0 };
 const _wingTip = { angle: 0, activity: 0 };
 
 function wingMotion(seconds, out){
@@ -278,15 +278,15 @@ function wingMotion(seconds, out){
  return out;
 }
 function airborneWing(t, out){
+ // 与原项目一致：6.8–9.2 次/秒的连续变速扇动，大幅拍翅
  const cycle=TAU*(8*t+1.2/1.1*(1-Math.cos(t*1.1))),wave=Math.cos(cycle);
- // 飞行中扇翅保持上扬：翅面不会与视线共面（否则叠成一条白线），画面里也更好读
- out.angle=.55+.28*wave;out.wave=wave;out.activity=1;
+ out.angle=.40+.84*wave;out.activity=1;
  return out;
 }
 
-// 绕飞轨迹：横向与纵深都放大，飞行中朝向会扫过「侧—后—前」
+// 绕飞轨迹：沿用原项目的空间椭圆，转弯连续、无近处反向折返
 const flightPath=new THREE.CatmullRomCurve3(Array.from({length:48},(_,i)=>{
- const a=i/48*TAU;return new THREE.Vector3(2.3*Math.sin(a),.58*Math.sin(a*2),1.45*(Math.cos(a)-1));
+ const a=i/48*TAU;return new THREE.Vector3(2.65*Math.sin(a),.72*Math.sin(a*2),1.6*(Math.cos(a)-1));
 }),true,'centripetal');
 flightPath.arcLengthDivisions=1600;flightPath.updateArcLengths();
 const flightBasis=new THREE.Matrix4(),flightQuaternion=new THREE.Quaternion(),restQuaternion=new THREE.Quaternion();
@@ -308,30 +308,10 @@ const _bankQ = new THREE.Quaternion();
 const _yAxis = new THREE.Vector3(0, 1, 0);
 const _pose = { p: _fp0, quaternion: flightQuaternion, bank: 0 };
 
-// 侧视窗口：身体水平横穿画面、双翅叠成一条（对应轨迹切向接近 ±X 的一段）
-// 进/出各留 1.6s 渐变，避免姿态硬切
-const SIDE_IN=4.6,SIDE_FULL=6.2,SIDE_OUT=7.4,SIDE_END=9.0;
-function sideWeight(t){
- if(t<=SIDE_IN||t>=SIDE_END)return 0;
- if(t<SIDE_FULL)return smoother((t-SIDE_IN)/(SIDE_FULL-SIDE_IN));
- if(t<=SIDE_OUT)return 1;
- return 1-smoother((t-SIDE_OUT)/(SIDE_END-SIDE_OUT));
-}
-// 侧视姿态：朝向 -X，背部朝上 → 模型 +X 轴（翼展）指向镜头，两翅在屏幕上叠合
-const _sideBasis=new THREE.Matrix4().makeBasis(new THREE.Vector3(0,0,-1),new THREE.Vector3(-1,0,0),new THREE.Vector3(0,1,0));
-const _sideQ=new THREE.Quaternion().setFromRotationMatrix(_sideBasis);
-const _wobQ=new THREE.Quaternion(),_wobEuler=new THREE.Euler();
-// 折翅权重：进入比姿态略快、退出拖到姿态回去之后，避免「侧姿态 + 半折翅」把翅面看成一条亮线
-function sideFold(t){
- if(t<=SIDE_IN)return 0;
- if(t<=SIDE_END)return smoother(Math.min(1,(t-SIDE_IN)/.9));
- return 1-smoother(Math.min(1,(t-SIDE_END)/.55));
-}
-
 function flightPose(t){
  const u=((t/FLIGHT_LOOP)%1+1)%1;
  const p=flightPath.getPointAt(u,_fp0);
- p.y=p.y*.8-.45;
+ p.y=p.y*.8;
  flightPath.getPointAt((u+.008)%1,_fp1);
  flightPath.getPointAt((u+.992)%1,_fp2);
  const forward=_fwd.subVectors(_fp1,_fp2).normalize();
@@ -339,9 +319,7 @@ function flightPose(t){
  const right=_right.crossVectors(forward,_yAxis).normalize();
  const normal=_normal.crossVectors(right,forward).normalize();
  const toCamera=_toCam.subVectors(camera.position,p).normalize();
- const sw=sideWeight(t);
- // 侧视退出、翅膀还在张开的那一段，让背向更朝向镜头，避免翅面斜切出亮边
- const dorsal=_dorsal.copy(normal).lerp(toCamera,.57).normalize();
+ const dorsal=_dorsal.copy(normal).lerp(toCamera,.58).normalize();
  const right2=_right2.crossVectors(forward,dorsal).normalize();
  const forward2=_fwd2.crossVectors(dorsal,right2).normalize();
  flightPath.getTangentAt((u+.998)%1,_before);
@@ -352,12 +330,6 @@ function flightPose(t){
  const bank=THREE.MathUtils.clamp(-turn*4,-.20,.20);
  _bankQ.setFromAxisAngle(_yAxis,bank);
  flightQuaternion.multiply(_bankQ);
- // 进入侧视窗口时把姿态切到「侧视」，进退都走平滑过渡；窗口内叠一点轻摆，避免像静止建模
- if(sw>0){
-  flightQuaternion.slerp(_sideQ,sw);
-  _wobQ.setFromEuler(_wobEuler.set(Math.sin(t*2.1)*.07*sw,Math.sin(t*1.3+1.1)*.03*sw,Math.sin(t*1.7+.6)*.08*sw));
-  flightQuaternion.multiply(_wobQ);
- }
  _pose.bank=bank;
  return _pose;
 }
@@ -377,7 +349,6 @@ const _lastState = {
 function renderAt(seconds){
  const elapsed=Math.max(0,seconds-B_START),phase=((seconds%LOOP)+LOOP)%LOOP/LOOP*TAU;
  const flightTime=Math.max(0,seconds-FLIGHT_START),takeoff=smoother(flightTime/1.8);
- const sideMix=sideWeight(flightTime);
  let resting;
  if(elapsed<6.9)resting=wingMotion(elapsed,_wingResting);
  else{_wingResting.angle=0;_wingResting.activity=0;resting=_wingResting;}
@@ -385,7 +356,6 @@ function renderAt(seconds){
  const airTip=airborneWing(Math.max(0,flightTime-.018),_wingAirTip);
  _wingMotion.angle=THREE.MathUtils.lerp(resting.angle,air.angle,takeoff);
  _wingMotion.activity=THREE.MathUtils.lerp(resting.activity,1,takeoff);
- _wingMotion.wave=air.wave||0;
  const tip=takeoff>0?airTip:wingMotion(Math.max(0,elapsed-.105),_wingTip);
 
  const bo=Math.max(0,seconds-B_START);
@@ -395,33 +365,24 @@ function renderAt(seconds){
  textUniforms.uTime.value=seconds;
  textPoints.visible=seconds<TEXT_END+.4;
  darkBody.opacity=.73*smoother((bo/.75-1.2)/1.7);uniforms.uPhase.value=phase;
- const foldMix=sideFold(flightTime);
- uniforms.uForeAngle.value=.035+_wingMotion.angle*(1-foldMix*.9)+foldMix*(1.16+.28*(_wingMotion.wave||0));uniforms.uHindAngle.value=uniforms.uForeAngle.value;
+ uniforms.uForeAngle.value=.035+_wingMotion.angle;uniforms.uHindAngle.value=uniforms.uForeAngle.value;
  uniforms.uFlex.value=(tip.angle-_wingMotion.angle)*.16;uniforms.uActivity.value=_wingMotion.activity;
 
  const pose=flightPose(flightTime);
  butterfly.position.set(0,Math.sin(phase)*.035,0).lerp(pose.p,takeoff);
+ // 竖屏视野窄，横向收一下，避免飞出画
+ if(_aspect<1)butterfly.position.x*=.55;
  restQuaternion.setFromEuler(_restEuler.set(0,Math.sin(phase)*.035,Math.sin(phase*2)*.012));
  butterfly.quaternion.copy(restQuaternion).slerp(pose.quaternion,takeoff);
  const camDist=Math.max(1,camera.position.z-butterfly.position.z);
- butterfly.scale.setScalar(THREE.MathUtils.lerp(.74,.82,smoother(flightTime/9))*camDist/camera.position.z);
+ // 竖屏相机退得更远，按比例放大一点，手机上也看得清
+ butterfly.scale.setScalar(THREE.MathUtils.lerp(.56,.65,smoother(flightTime/9))*(_aspect<1?1.16:1)*camDist/camera.position.z);
  const rise=smoother((seconds-RISE_START)/RISE_DURATION);
  butterfly.position.y+=rise*.95;butterfly.position.z-=rise*1.9;butterfly.scale.multiplyScalar(1+rise*.02);
  const dissolveT=THREE.MathUtils.clamp((seconds-DISSOLVE_START)/DISSOLVE_DURATION,0,1);
  uniforms.uDissolve.value=smoother(dissolveT);
 
- // 视角切换：飞行中相机缓慢横向绕行并轻微仰视，配合朝向形成侧面 / 斜后 / 正面
- // 竖屏视野窄，跟随力度加大、绕行幅度收小，避免翅膀出画
- const viewT=THREE.MathUtils.clamp(flightTime/FLIGHT_SPAN,0,1);
- const swing=Math.sin(viewT*Math.PI)*takeoff;
- const narrow=_aspect<1;
- // 纵向跟随多一点让振翅不出画，起势爬升时再放松，保留往上升的观感
- const trackY=(narrow?.85:.72)-rise*.42;
- camera.position.x=swing*(narrow?.55:1.7);
- // 侧视时轮廓变高，把相机退一点，翅膀才不会顶出画面
- camera.position.z=_camBaseZ+sideMix*3.0;
- camera.position.y=-swing*(narrow?.25:.5);
- camera.lookAt(butterfly.position.x*(narrow?.86:.45),butterfly.position.y*trackY,0);
+ // 相机固定不动（与原项目一致），靠轨迹与朝向本身产生侧面、正面视角
 
  butterfly.updateMatrixWorld(true);camera.updateMatrixWorld();
  uniforms.uDustTop.value=fluxBounds.max.y;uniforms.uDustBottom.value=fluxBounds.min.y;
