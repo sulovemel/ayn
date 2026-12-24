@@ -376,7 +376,7 @@ function renderAt(seconds){
  butterfly.quaternion.copy(restQuaternion).slerp(pose.quaternion,takeoff);
  const camDist=Math.max(1,camera.position.z-butterfly.position.z);
  // 竖屏相机退得更远，按比例放大一点，手机上也看得清
- butterfly.scale.setScalar(THREE.MathUtils.lerp(.56,.65,smoother(flightTime/9))*(_aspect<1?1.16:1)*camDist/camera.position.z);
+ butterfly.scale.setScalar(THREE.MathUtils.lerp(.72,.84,smoother(flightTime/9))*(_aspect<1?1.28:1)*camDist/camera.position.z);
  const rise=smoother((seconds-RISE_START)/RISE_DURATION);
  butterfly.position.y+=rise*.95;butterfly.position.z-=rise*1.9;butterfly.scale.multiplyScalar(1+rise*.02);
  const dissolveT=THREE.MathUtils.clamp((seconds-DISSOLVE_START)/DISSOLVE_DURATION,0,1);
