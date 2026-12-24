@@ -255,7 +255,7 @@ function smoother(x){x=Math.max(0,Math.min(1,x));return x*x*x*(x*(x*6-15)+10);}
 const _wingResting = { angle: 0, activity: 0 };
 const _wingAir = { angle: 0, activity: 0 };
 const _wingAirTip = { angle: 0, activity: 0 };
-const _wingMotion = { angle: 0, activity: 0 };
+const _wingMotion = { angle: 0, activity: 0, wave: 0 };
 const _wingTip = { angle: 0, activity: 0 };
 
 function wingMotion(seconds, out){
@@ -280,7 +280,7 @@ function wingMotion(seconds, out){
 function airborneWing(t, out){
  const cycle=TAU*(8*t+1.2/1.1*(1-Math.cos(t*1.1))),wave=Math.cos(cycle);
  // 飞行中扇翅保持上扬：翅面不会与视线共面（否则叠成一条白线），画面里也更好读
- out.angle=.55+.28*wave;out.activity=1;
+ out.angle=.55+.28*wave;out.wave=wave;out.activity=1;
  return out;
 }
 
@@ -308,8 +308,9 @@ const _bankQ = new THREE.Quaternion();
 const _yAxis = new THREE.Vector3(0, 1, 0);
 const _pose = { p: _fp0, quaternion: flightQuaternion, bank: 0 };
 
-// 侧视窗口：身体水平横穿画面、双翅叠合成一条（对应轨迹切向接近 ±X 的一段）
-const SIDE_IN=5.2,SIDE_FULL=5.9,SIDE_OUT=7.6,SIDE_END=8.3;
+// 侧视窗口：身体水平横穿画面、双翅叠成一条（对应轨迹切向接近 ±X 的一段）
+// 进/出各留 1.6s 渐变，避免姿态硬切
+const SIDE_IN=4.6,SIDE_FULL=6.2,SIDE_OUT=7.4,SIDE_END=9.0;
 function sideWeight(t){
  if(t<=SIDE_IN||t>=SIDE_END)return 0;
  if(t<SIDE_FULL)return smoother((t-SIDE_IN)/(SIDE_FULL-SIDE_IN));
@@ -319,6 +320,13 @@ function sideWeight(t){
 // 侧视姿态：朝向 -X，背部朝上 → 模型 +X 轴（翼展）指向镜头，两翅在屏幕上叠合
 const _sideBasis=new THREE.Matrix4().makeBasis(new THREE.Vector3(0,0,-1),new THREE.Vector3(-1,0,0),new THREE.Vector3(0,1,0));
 const _sideQ=new THREE.Quaternion().setFromRotationMatrix(_sideBasis);
+const _wobQ=new THREE.Quaternion(),_wobEuler=new THREE.Euler();
+// 折翅权重：进入比姿态略快、退出拖到姿态回去之后，避免「侧姿态 + 半折翅」把翅面看成一条亮线
+function sideFold(t){
+ if(t<=SIDE_IN)return 0;
+ if(t<=SIDE_END)return smoother(Math.min(1,(t-SIDE_IN)/.9));
+ return 1-smoother(Math.min(1,(t-SIDE_END)/.55));
+}
 
 function flightPose(t){
  const u=((t/FLIGHT_LOOP)%1+1)%1;
@@ -331,6 +339,8 @@ function flightPose(t){
  const right=_right.crossVectors(forward,_yAxis).normalize();
  const normal=_normal.crossVectors(right,forward).normalize();
  const toCamera=_toCam.subVectors(camera.position,p).normalize();
+ const sw=sideWeight(t);
+ // 侧视退出、翅膀还在张开的那一段，让背向更朝向镜头，避免翅面斜切出亮边
  const dorsal=_dorsal.copy(normal).lerp(toCamera,.57).normalize();
  const right2=_right2.crossVectors(forward,dorsal).normalize();
  const forward2=_fwd2.crossVectors(dorsal,right2).normalize();
@@ -342,9 +352,12 @@ function flightPose(t){
  const bank=THREE.MathUtils.clamp(-turn*4,-.20,.20);
  _bankQ.setFromAxisAngle(_yAxis,bank);
  flightQuaternion.multiply(_bankQ);
- // 进入侧视窗口时把姿态切到「侧视」，进退都走平滑过渡
- const sw=sideWeight(t);
- if(sw>0) flightQuaternion.slerp(_sideQ,sw);
+ // 进入侧视窗口时把姿态切到「侧视」，进退都走平滑过渡；窗口内叠一点轻摆，避免像静止建模
+ if(sw>0){
+  flightQuaternion.slerp(_sideQ,sw);
+  _wobQ.setFromEuler(_wobEuler.set(Math.sin(t*2.1)*.07*sw,Math.sin(t*1.3+1.1)*.03*sw,Math.sin(t*1.7+.6)*.08*sw));
+  flightQuaternion.multiply(_wobQ);
+ }
  _pose.bank=bank;
  return _pose;
 }
@@ -372,6 +385,7 @@ function renderAt(seconds){
  const airTip=airborneWing(Math.max(0,flightTime-.018),_wingAirTip);
  _wingMotion.angle=THREE.MathUtils.lerp(resting.angle,air.angle,takeoff);
  _wingMotion.activity=THREE.MathUtils.lerp(resting.activity,1,takeoff);
+ _wingMotion.wave=air.wave||0;
  const tip=takeoff>0?airTip:wingMotion(Math.max(0,elapsed-.105),_wingTip);
 
  const bo=Math.max(0,seconds-B_START);
@@ -381,7 +395,8 @@ function renderAt(seconds){
  textUniforms.uTime.value=seconds;
  textPoints.visible=seconds<TEXT_END+.4;
  darkBody.opacity=.73*smoother((bo/.75-1.2)/1.7);uniforms.uPhase.value=phase;
- uniforms.uForeAngle.value=.035+_wingMotion.angle*(1-sideMix*.75)+sideMix*1.42;uniforms.uHindAngle.value=uniforms.uForeAngle.value;
+ const foldMix=sideFold(flightTime);
+ uniforms.uForeAngle.value=.035+_wingMotion.angle*(1-foldMix*.9)+foldMix*(1.16+.28*(_wingMotion.wave||0));uniforms.uHindAngle.value=uniforms.uForeAngle.value;
  uniforms.uFlex.value=(tip.angle-_wingMotion.angle)*.16;uniforms.uActivity.value=_wingMotion.activity;
 
  const pose=flightPose(flightTime);
